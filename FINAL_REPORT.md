@@ -7,3 +7,6 @@
 - Screenshot: docs/screenshots/routeguard-live-analysis.png.
 - Frontend lint, typecheck and production build pass. MapLibre chunk remains about 1,059 kB minified / 286 kB gzip.
 
+
+UI follow-up: metric selector now recolors corridor sample points from the selected actual forecast variable (risk classes, mph, in/hr rain, or in/hr snowfall) and displays a selected-layer summary; live Playwright run confirms modes, slider and report are responsive.
+

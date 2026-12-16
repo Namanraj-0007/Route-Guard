@@ -1,0 +1,1 @@
+# Testing`nRisk threshold, cargo boundaries, checkpoint generation, ETA and recommendation tests are in backend/trip_planner/tests/test_risk.py. Run python manage.py test. Frontend production/type check: npm run build.

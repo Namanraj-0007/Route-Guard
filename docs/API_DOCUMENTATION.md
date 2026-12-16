@@ -1,0 +1,1 @@
+# API`n- GET /api/health/`: status check.`n- GET /api/locations/search/?q=...`: HERE geocode query.`n- POST /api/analyze/: origin and destination `{lat,lon,label}`, ISO departure, load_weight_lbs, checkpoint_interval_miles (10/25/50). Returns routes, checkpoints and recommended_route_id.

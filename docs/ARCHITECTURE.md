@@ -1,0 +1,1 @@
+# Architecture`nDjango REST endpoints call HERE and Open-Meteo through services. Checkpoint and risk logic are isolated in trip_planner/services/risk_engine.py. React consumes JSON through REST and MapLibre renders route geometry and checkpoint markers.

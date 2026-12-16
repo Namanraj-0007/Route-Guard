@@ -1,0 +1,1 @@
+# Required user actions`n- Supply HERE API key in backend/.env for live geocoding/routing.`n- Create Render/Vercel/GitHub credentials and deploy from repository.`n- Record and publish Loom walkthrough.

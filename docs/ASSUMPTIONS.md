@@ -1,0 +1,1 @@
+# Assumptions`n- PDF printed intervals overlap at boundaries; implementation uses upper-exclusive ranges except Severe upper endpoints inclusive. Snow 2.0 is High.`n- Browser local departure is converted to ISO UTC.`n- Missing/stale weather is UNKNOWN; no recommendation unless forecast complete.`n- HERE total duration is apportioned by route mileage for checkpoint ETAs.

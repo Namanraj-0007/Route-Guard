@@ -1,0 +1,1 @@
+# Deployment`nRender backend root backend; build pip install -r requirements.txt; start gunicorn config.wsgi:application. Configure HERE_API_KEY, DJANGO_SECRET_KEY, DEBUG=False, ALLOWED_HOSTS and CORS_ALLOWED_ORIGINS.`nVercel root frontend; build npm run build; output dist; set VITE_API_BASE_URL to deployed backend /api.

@@ -17,11 +17,14 @@ def corridor_samples(routes, spacing_miles=35, side_miles=12):
     return points
 
 def build_frames(routes,departure,load_lbs=0):
+    from concurrent.futures import ThreadPoolExecutor
     points=corridor_samples(routes);frames=[[] for _ in range(49)]
-    for p in points:
-        hourly=forecast(p['lat'],p['lon'])
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        data=list(pool.map(lambda p: forecast(p['lat'],p['lon']),points))
+    for p,hourly in zip(points,data):
         for h in range(49):
-            eta=departure.replace(minute=0,second=0,microsecond=0)+timedelta(hours=h);weather=at_time(hourly,eta)
+            eta=departure.replace(minute=0,second=0,microsecond=0)+timedelta(hours=h)
+            weather=at_time(hourly,eta)
             if weather:frames[h].append({**p,**weather,'risk':checkpoint_risk(weather,load_lbs)})
             else:frames[h].append({**p,'forecast_time':eta.isoformat(),'wind_mph':None,'rain_in_hr':None,'snow_in_hr':None,'temperature_c':None,'risk':'UNKNOWN'})
     return {'hours':49,'departure':departure.isoformat(),'frames':frames}

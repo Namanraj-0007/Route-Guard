@@ -43,9 +43,10 @@ def search(request):
 @api_view(['POST'])
 def analyze(request):
     s=AnalyzeSerializer(data=request.data);s.is_valid(raise_exception=True);d=s.validated_data
-    raw=routes(d['origin'],{**d['destination'],'gross_weight_lbs':d['load_weight_lbs']});out=[];geometries=[]
+    raw=routes(d['origin'],{**d['destination'],'gross_weight_lbs':d['load_weight_lbs']});out=[];geometries=[];provider_notices=[]
     for idx,raw_item in enumerate(raw[:3]):
         item=normalize_route(raw_item,idx);sections=item.get('sections',[]);coords=[]
+        if item.get('provider_notice'):provider_notices.append(item['provider_notice'])
         for sec in sections:
             pts=sec.get('coords') or decode(sec['polyline'],5);coords.extend(pts if not coords else pts[1:])
         if len(coords)<2:continue
@@ -70,7 +71,8 @@ def analyze(request):
     chosen=recommend(out);departure=d['departure']
     if departure.tzinfo is None:departure=departure.replace(tzinfo=timezone.utc)
     heatmap=build_frames(geometries,departure,d["load_weight_lbs"]) if geometries else {'hours':49,'frames':[[] for _ in range(49)]}
-    return Response({'routes':out,'recommended_route_id':chosen['id'] if chosen else None,'recommendation':({'route_id':chosen['id'],'severe_miles':chosen['severe_miles'],'high_miles':chosen['high_miles'],'average_risk':round(chosen['average_risk'],3),'duration_seconds':chosen['duration_seconds']} if chosen else None),'heatmap':heatmap,'message':None if chosen else 'No route has complete safe forecast data.'})
+    return Response({'routes':out,'recommended_route_id':chosen['id'] if chosen else None,'recommendation':({'route_id':chosen['id'],'severe_miles':chosen['severe_miles'],'high_miles':chosen['high_miles'],'average_risk':round(chosen['average_risk'],3),'duration_seconds':chosen['duration_seconds']} if chosen else None),'heatmap':heatmap,'message':(' '.join(provider_notices) if provider_notices else (None if chosen else 'No route has complete safe forecast data.'))})
+
 
 
 

@@ -14,7 +14,9 @@ if not SECRET_KEY:
     SECRET_KEY = "local-" + secrets.token_urlsafe(48)
 ALLOWED_HOSTS = [
     h.strip()
-    for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    for h in os.getenv(
+        "ALLOWED_HOSTS", "localhost,127.0.0.1,.vercel.app"
+    ).split(",")
     if h.strip()
 ]
 INSTALLED_APPS = [

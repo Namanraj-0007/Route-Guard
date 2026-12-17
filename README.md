@@ -1,57 +1,63 @@
-<div align="center">
-
 # RouteGuard
 
-### Fleet weather intelligence for safer truck routing
+### Weather aware truck routing, built for decisions on the road.
 
-Plan a trip, compare provider-returned truck routes, and review weather at the places and times your vehicle is expected to reach them.
+RouteGuard brings truck route alternatives, checkpoint level weather risk, and an interactive corridor forecast into one planning workspace. Choose a trip and cargo load, compare the available routes, and see the conditions expected along each route at the time a truck reaches them.
 
-**React · TypeScript · Django REST Framework · MapLibre · OpenRouteService / HERE · Open-Meteo**
-
-</div>
+[![CI](https://github.com/Namanraj-0007/Route-Guard/actions/workflows/ci.yml/badge.svg)](https://github.com/Namanraj-0007/Route-Guard/actions/workflows/ci.yml)
+![React](https://img.shields.io/badge/React-19-149eca?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
+![Django REST Framework](https://img.shields.io/badge/API-Django_REST-092e20?logo=django&logoColor=white)
+![MapLibre](https://img.shields.io/badge/Maps-MapLibre-396cb2)
 
 <p align="center">
-  <img src="docs/screenshots/routeguard-live-analysis.png" alt="RouteGuard showing a Denver to Colorado Springs route analysis, weather checkpoints, forecast controls, and a white interactive globe on a monochrome dashboard" width="100%" />
+  <img src="docs/screenshots/routeguard-live-analysis.png" alt="RouteGuard planning a Denver to Colorado Springs truck trip, with a 3D map, weather timeline, checkpoint conditions, and route comparison" width="100%" />
 </p>
 
-## At a glance
+## The planning experience
 
-RouteGuard is a route planning and weather risk dashboard for fleet operators. Enter trip details to review available truck routes, compare weather risk along each route, and inspect a 48-hour corridor forecast on an interactive map.
+- **Plan around the vehicle.** Set origin, destination, departure time, cargo weight, and weather checkpoint spacing.
+- **Compare available truck routes.** Request heavy vehicle routes from OpenRouteService or HERE and compare distance, duration, ETA, and weather risk.
+- **Understand risk along the way.** Match forecast conditions to each checkpoint's estimated arrival time. View wind, rain, snow, and overall risk by route segment.
+- **Explore the forecast.** Scrub or play 49 hourly corridor frames from departure through hour 48, switch weather metrics, and toggle the map overlay without making another forecast request.
+- **Stay in context.** Select a route to inspect its checkpoints, switch between a 3D globe and 2D map, and use the responsive trip planner on smaller screens.
 
-- **Plan a trip:** choose origin, destination, departure time, cargo weight, and 10, 25, or 50 mile weather checkpoint spacing.
-- **Compare real alternatives:** request heavy vehicle routes from OpenRouteService or HERE and display up to three routes returned by the provider.
-- **Assess weather at ETA:** match wind, rain, and snow forecasts to estimated checkpoint arrival times and classify route segments by risk.
-- **Select a safer eligible route:** rank routes by severe miles, high miles, average risk, then duration. Routes with No Travel or unknown checkpoint weather cannot be recommended.
-- **Explore conditions:** inspect checkpoint weather, change forecast metric and hour, play the timeline, and toggle the corridor heatmap.
-- **Stay oriented:** switch between the light 3D globe and 2D map. The monochrome interface keeps semantic severity colors for risk data.
-- **Use it on the go:** the trip planner adapts to mobile and can collapse after an analysis.
+Missing forecast data stays **Unknown**. Routes with unknown checkpoint conditions or a **No Travel** checkpoint are excluded from recommendation. Eligible routes are ranked by severe miles, high risk miles, average risk, then trip duration.
 
-The map and forecast controls use the data returned for the analysis; moving through the timeline or changing its metric does not request another forecast.
+## Built with
 
-## How risk is classified
+| Layer | Tools | Responsibilities |
+| --- | --- | --- |
+| Frontend | React, TypeScript, Vite | Trip planning, route comparison, forecast controls, responsive interface |
+| Mapping | MapLibre GL, react-map-gl | 2D/3D map, route risk layers, corridor weather visualization |
+| API | Django, Django REST Framework | Geocoding, route analysis, risk calculation, forecast assembly |
+| Routing | OpenRouteService or HERE | Truck route and location provider integration |
+| Weather | Open-Meteo | Hourly forecast data for route checkpoints and corridor samples |
 
-| Measure | Low | Moderate | High | Severe | No Travel |
-| --- | --- | --- | --- | --- | --- |
-| Wind | < 25 mph | 25 to < 35 | 35 to < 45 | 45 to < 55 | ≥ 55 |
-| Rain | < 0.10 in/hr | 0.10 to < 0.25 | 0.25 to < 0.50 | 0.50 to 1.00 | > 1.00 |
-| Snow | < 0.5 in/hr | 0.5 to < 1.0 | 1.0 to < 2.0 | 2.0 to 3.0 | > 3.0 |
+## How an analysis works
 
-Cargo weight can increase wind risk: at 35 to < 45 mph, loads over 40,000 lb are Severe; at 45 to < 55 mph, loads over 30,000 lb are No Travel. If required weather data is unavailable, risk is **Unknown** and the route is not eligible for recommendation. See [assumptions and boundary rules](docs/ASSUMPTIONS.md).
+1. Search for an origin and destination through the API.
+2. Request truck routes from the configured routing provider.
+3. Add checkpoints at the selected spacing and estimate each checkpoint's arrival time.
+4. Match weather to those arrival times and classify wind, rain, and snow risk, including load based wind rules.
+5. Rank eligible routes and return the route details with a 48 hour corridor forecast.
+6. Render the returned data on the map. Forecast playback and metric changes happen in the browser.
+
+Risk thresholds and boundary behavior are documented in [Assumptions](docs/ASSUMPTIONS.md). The API contract is in [API documentation](docs/API_DOCUMENTATION.md).
 
 ## Run locally
 
-### Requirements
+### Prerequisites
 
-- Python 3.11 or later
-- Node.js and npm
-- An OpenRouteService API key (`ORS_API_KEY`) or HERE API key (`HERE_API_KEY`)
-- Internet access for routing, geocoding, basemap tiles, and weather forecasts
+- Python 3.11 or newer
+- Node.js 22 and npm
+- An OpenRouteService or HERE API key for routing and geocoding
 
-Open-Meteo is used for weather forecasts and does not require an API key for this app's current setup.
+Open-Meteo forecasts do not require an API key for this configuration.
 
-### 1. Configure and start the backend
+### Start the API
 
-In PowerShell, from the repository root:
+From the repository root, in PowerShell:
 
 ```powershell
 cd backend
@@ -61,25 +67,25 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `backend/.env` and set your routing provider and its key:
+Set the routing provider and matching key in `backend/.env`:
 
 ```dotenv
 ROUTING_PROVIDER=ors
 ORS_API_KEY=your-openrouteservice-key
 ```
 
-For HERE, use `ROUTING_PROVIDER=here` and set `HERE_API_KEY`. Then initialize the database and start Django:
+For HERE, set `ROUTING_PROVIDER=here` and `HERE_API_KEY`. Then run:
 
 ```powershell
 python manage.py migrate
 python manage.py runserver
 ```
 
-The API is available at `http://127.0.0.1:8000/api/`.
+The API runs at `http://127.0.0.1:8000/api/`.
 
-### 2. Configure and start the frontend
+### Start the frontend
 
-Open another PowerShell terminal at the repository root:
+In a second terminal at the repository root:
 
 ```powershell
 cd frontend
@@ -88,19 +94,19 @@ Copy-Item .env.example .env
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal, usually `http://localhost:5173`. The development proxy sends `/api` requests to `http://127.0.0.1:8000`. Set `VITE_API_BASE_URL` only when your API is hosted at a different address. `VITE_MAP_STYLE_URL` can point to another public MapLibre-compatible style.
+Open the Vite URL shown in the terminal. The development server proxies `/api` to Django on port 8000. Set `VITE_API_BASE_URL` in `frontend/.env` when using a separately hosted API. `VITE_MAP_STYLE_URL` can point to another public MapLibre compatible style.
 
-## API overview
+## API
 
-All endpoints are under `/api/`.
+All endpoints are prefixed with `/api/`.
 
-| Method | Endpoint | Purpose |
+| Method | Endpoint | Description |
 | --- | --- | --- |
 | `GET` | `/health/` | API status and configured routing provider |
-| `GET` | `/locations/search/?q=Denver` | Search for origin or destination locations |
-| `POST` | `/analyze/` | Calculate routes, checkpoint weather and risk, recommendation, and corridor forecast |
+| `GET` | `/locations/search/?q=Denver` | Search for locations |
+| `POST` | `/analyze/` | Return route alternatives, checkpoint weather and risk, recommendation, and corridor forecast |
 
-Example `POST /api/analyze/` request:
+Example analysis request:
 
 ```json
 {
@@ -112,43 +118,48 @@ Example `POST /api/analyze/` request:
 }
 ```
 
-The response contains provider-returned routes (up to three), their checkpoints and risk summaries, the recommended route if one is eligible, and 49 hourly corridor frames from hour 0 through hour 48. Full endpoint details are in the [API notes](docs/API_DOCUMENTATION.md).
+The API returns up to the alternatives supplied by the routing provider; the number can vary by provider and trip. See [API documentation](docs/API_DOCUMENTATION.md) for response details.
 
-## Verify the project
+## Project structure
 
-Run the backend checks from the repository root:
-
-```powershell
-cd backend
-.\.venv\Scripts\python.exe manage.py check
-.\.venv\Scripts\python.exe manage.py test
+```text
+backend/
+  config/                    Django configuration
+  trip_planner/
+    services/                Routing, forecast, checkpoint, and risk logic
+    views.py                 Health, search, and analysis endpoints
+frontend/
+  src/
+    components/               Trip planner, map, forecast, and route comparison
+    App.tsx                   App state and coordination
+    map-data.ts               Map feature construction
+    forecast-math.ts          Forecast summaries
+    types.ts                  Shared frontend and API types
+docs/
+  screenshots/                Application screenshot
+  ARCHITECTURE.md             Request flow and system design
+  DEPLOYMENT.md               Render and Vercel configuration
 ```
 
-Run frontend checks:
+## Verify locally
+
+Backend, from `backend/`:
 
 ```powershell
-cd frontend
+python manage.py check
+python manage.py test
+```
+
+Frontend, from `frontend/`:
+
+```powershell
 npm run typecheck
 npm run lint
 npm run build
 ```
 
-The live browser flow can be run with `npm run test:e2e` while the backend and frontend are running and routing credentials are configured. It exercises Denver to Colorado Springs analysis, route and forecast output, weather metric changes, all 49 timeline positions, and browser error reporting. Providers may return fewer than three alternatives. See the [verification notes](docs/TESTING.md).
+The repository's GitHub Actions workflow runs the backend checks and frontend production build on pushes and pull requests. See [Testing](docs/TESTING.md) for the live browser flow and [Architecture](docs/ARCHITECTURE.md) for the request lifecycle.
 
-## Project layout
+## Deployment
 
-```text
-backend/
-  config/                 Django settings and URL configuration
-  trip_planner/           API, serializers, routing, weather, and risk services
-frontend/
-  src/App.tsx             Trip planner, map, routes, and forecast interactions
-  src/styles.css          Obsidian design system and responsive styles
-docs/
-  screenshots/            Current application screenshot
-  ...                     Architecture, API, deployment, and walkthrough notes
-```
-
-## Current delivery status
-
-Local frontend and backend verification has passed. The app has **not** been deployed, and the Loom walkthrough has **not** been recorded. See [remaining submission actions](REQUIRED_USER_ACTIONS.md) and the [deployment guide](docs/DEPLOYMENT.md).
+The repository includes a Render backend blueprint and Vercel frontend configuration. Set the backend environment variables and routing provider credentials, then point `VITE_API_BASE_URL` at the deployed API. The full environment and hosting setup is in the [deployment guide](docs/DEPLOYMENT.md).

@@ -34,7 +34,9 @@ def eta_for(cp,dist,duration,anchors,departure):
     return departure+timedelta(seconds=duration*mark/dist if dist else 0)
 
 @api_view(['GET'])
-def health(request):return Response({'status':'ok'})
+def health(request):
+    from django.conf import settings
+    return Response({'status':'ok','routing_provider':settings.ROUTING_PROVIDER.upper()})
 @api_view(['GET'])
 def search(request):
     q=request.query_params.get('q','').strip()
@@ -43,7 +45,7 @@ def search(request):
 @api_view(['POST'])
 def analyze(request):
     s=AnalyzeSerializer(data=request.data);s.is_valid(raise_exception=True);d=s.validated_data
-    raw=routes(d['origin'],{**d['destination'],'gross_weight_lbs':d['load_weight_lbs']});out=[];geometries=[];provider_notices=[]
+    raw=routes(d['origin'],{**d['destination'],'gross_weight_lbs':d['load_weight_lbs']});out=[];geometries=[];provider_notices=[];weather_unavailable=False
     for idx,raw_item in enumerate(raw[:3]):
         item=normalize_route(raw_item,idx);sections=item.get('sections',[]);coords=[]
         if item.get('provider_notice'):provider_notices.append(item['provider_notice'])
@@ -54,7 +56,7 @@ def analyze(request):
         checkpoints=generate_checkpoints(coords,d['checkpoint_interval_miles']);departure=d['departure']
         if departure.tzinfo is None:departure=departure.replace(tzinfo=timezone.utc)
         for cp in checkpoints:
-            eta=eta_for(cp,dist,duration,anchors,departure);cp['eta']=eta.isoformat();w=at_time(forecast(*cp['coordinates']),eta);cp['weather']=w;cp['risk']=checkpoint_risk(w,d['load_weight_lbs']) if w else 'UNKNOWN'
+            eta=eta_for(cp,dist,duration,anchors,departure);cp['eta']=eta.isoformat();weather_data=forecast(*cp['coordinates']);weather_unavailable=weather_unavailable or weather_data.get('unavailable',False);w=at_time(weather_data,eta);cp['weather']=w;cp['risk']=checkpoint_risk(w,d['load_weight_lbs']) if w else 'UNKNOWN'
         severe=high=weighted=0;segments=[]
         for a,b in zip(checkpoints,checkpoints[1:]):
             miles=b['distance_miles']-a['distance_miles'];risk=max((a['risk'],b['risk']),key=lambda x:RISK_ORDER[x]);weighted+=RISK_ORDER[risk]*miles
@@ -71,7 +73,9 @@ def analyze(request):
     chosen=recommend(out);departure=d['departure']
     if departure.tzinfo is None:departure=departure.replace(tzinfo=timezone.utc)
     heatmap=build_frames(geometries,departure,d["load_weight_lbs"]) if geometries else {'hours':49,'frames':[[] for _ in range(49)]}
-    return Response({'routes':out,'recommended_route_id':chosen['id'] if chosen else None,'recommendation':({'route_id':chosen['id'],'severe_miles':chosen['severe_miles'],'high_miles':chosen['high_miles'],'average_risk':round(chosen['average_risk'],3),'duration_seconds':chosen['duration_seconds']} if chosen else None),'heatmap':heatmap,'message':(' '.join(provider_notices) if provider_notices else (None if chosen else 'No route has complete safe forecast data.'))})
+    notice=' '.join(provider_notices)
+    if weather_unavailable:notice=(notice+' ' if notice else '')+'Weather provider is unavailable. Weather risk is unknown, so no route can be recommended.'
+    return Response({'routes':out,'recommended_route_id':chosen['id'] if chosen else None,'recommendation':({'route_id':chosen['id'],'severe_miles':chosen['severe_miles'],'high_miles':chosen['high_miles'],'average_risk':round(chosen['average_risk'],3),'duration_seconds':chosen['duration_seconds']} if chosen else None),'heatmap':heatmap,'message':(notice or (None if chosen else 'No route has complete safe forecast data.'))})
 
 
 

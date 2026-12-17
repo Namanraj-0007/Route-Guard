@@ -1,1 +1,22 @@
-# Progress update\n\nImplemented overall risk classification in each backend corridor forecast sample using the same load-specific risk engine as checkpoints. Missing hourly forecast samples now remain explicit UNKNOWN records with null weather values. `build_frames` takes cargo weight and `analyze` passes it through.\n\nVerification this turn: Django system check PASS; 7 backend tests PASS; frontend strict TS and Vite build PASS. Live ORS geocoding and truck routing were verified in the prior turn; 2 real routes returned for Denver to Colorado Springs. Open-Meteo returned 168 hourly values in prior verification.\n\nRemaining: end-to-end live analysis with heatmap may need bounded parallel/cache batching; frontend overall-risk heatmap needs checking with server-generated risk frames; browser testing, frontend tests, production security, deployment and docs remain incomplete. MapLibre JS is 1,059.47 kB minified / 286.45 kB gzip. No deployment or GitHub publish verified.
+# Progress
+
+## Completed
+
+- Assessment criteria mapped into `REQUIREMENTS_CHECKLIST.md`.
+- React/Django route analysis with ORS/HERE routing, checkpoint ETA/weather matching, risk rules, route ordering, and heatmap frames.
+- Graceful weather-provider outage behavior with explicit unknown risk and no unsafe recommendation.
+- Interactive MapLibre globe with 2D fallback, route/checkpoint overlays, and 0-48 hour forecast controls.
+- Local Django database migrations applied.
+- Documentation updated for setup, architecture, assumptions, testing, and a six-minute walkthrough plan.
+
+## Latest checks (2026-12-17)
+
+- Django check: pass.
+- Backend tests: 8 passed.
+- Frontend lint: pass.
+- Frontend production build: pass; MapLibre large-chunk warning remains.
+- Browser flow: live autocomplete and analysis, two routes, checkpoints/weather, forecast slider, metric switching, route selection, and 3D/2D map toggling verified.
+
+## Still to submit
+
+Hosted deployment, live-production verification, Loom recording, and pushing local changes to the configured GitHub remote remain undone.

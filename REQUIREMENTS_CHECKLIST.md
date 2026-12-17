@@ -1,17 +1,24 @@
 # Requirements checklist
 
-Legend: [x] completed, [~] implemented but pending verification/credentials, [ ] outstanding.
+Status is based on the attached assessment plus checks run on 2026-12-17.
 
-- [x] Read both pages of assessment PDF; cross-reference master prompt.
-- [ ] Origin/destination, departure date/time, load weight, checkpoint interval 10/25/50.
-- [ ] Three real alternative truck routes when available; gracefully handle fewer.
-- [ ] Accurate route geometry, distance/duration, checkpoints and estimated arrivals.
-- [ ] Forecast lookup at checkpoint ETA; wind/rain/snow units and thresholds.
-- [ ] Exact load escalation and route recommendation priority.
-- [ ] Interactive route map, checkpoints, risk and summaries.
-- [ ] Corridor heatmap and 0–48h slider without repeated weather fetches.
-- [ ] Responsive and accessible UI, error/loading states.
-- [ ] Automated deterministic tests and CI.
-- [ ] Frontend/backend env examples, deployment configuration and README.
-- [ ] Architecture, assumptions, walkthrough and final report.
-- [ ] GitHub repository, live deployment and Loom: credentials/account action needed.
+- [x] Origin, destination, departure date/time, load weight, and 10/25/50-mile checkpoint inputs.
+- [~] Truck routing API requests up to three route options; provider responses can contain fewer. Two options were returned in the latest Denver to Colorado Springs browser run.
+- [x] Route geometry, distance, duration, checkpoints, ETAs, and checkpoint weather shown for selected routes.
+- [x] Assessment wind/rain/snow thresholds, load escalations, route eligibility, and recommendation ordering.
+- [x] Interactive route map, checkpoint markers/details, risk-colored segments, and route summaries.
+- [x] Corridor weather heatmap with all 49 forecast positions from 0 through 48 hours; slider changes do not make provider requests.
+- [x] Interactive globe projection with a 2D fallback.
+- [~] Responsive layout and basic accessible labels/focus states implemented; manual browser verification was desktop-only.
+- [x] Deterministic backend tests and GitHub Actions CI workflow.
+- [x] Environment examples, architecture/assumptions/testing notes, deployment instructions, and walkthrough plan.
+- [ ] Hosted application published and verified.
+- [ ] 5 to 10 minute Loom walkthrough recorded and shared.
+
+## Verification run
+
+- `backend/.venv/Scripts/python.exe manage.py check` — pass, no issues.
+- `backend/.venv/Scripts/python.exe manage.py test` — pass, 8 tests.
+- `frontend/npm run lint` — pass.
+- `frontend/npm run build` — pass; MapLibre produces a 1.06 MB minified chunk warning.
+- Chrome live flow — autocomplete, route analysis, checkpoint weather, map, forecast data, and route selection verified. Open-Meteo intermittently returned HTTP 503; outage handling now returns unknown weather and withholds recommendations.

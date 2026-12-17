@@ -1,21 +1,380 @@
-import {useState,useEffect,useRef} from 'react';import Map,{Marker,Source,Layer,NavigationControl,Popup} from 'react-map-gl/maplibre';import {ShieldCheck,Truck,MapPin,Weight,ArrowUpRight,Activity,LocateFixed,ChevronDown,ChevronLeft,ChevronRight,Play,Pause,Box,RotateCcw} from 'lucide-react';
-const API=import.meta.env.VITE_API_BASE_URL||'/api';type Weather={forecast_time:string;wind_mph:number|null;rain_in_hr:number|null;snow_in_hr:number|null;temperature_c:number|null};type C={distance_miles:number;coordinates:[number,number];eta:string;risk:string;weather:Weather|null};type Segment={risk:string;distance_miles:number;coordinates:[number,number][]};type R={id:string;label:string;coordinates:[number,number][];segments:Segment[];distance_miles:number;duration_seconds:number;arrival:string;checkpoints:C[];severe_miles:number;high_miles:number;average_risk:number;no_travel:boolean;unknown_weather:boolean};type Sample={lat:number;lon:number;forecast_time:string;wind_mph:number|null;rain_in_hr:number|null;snow_in_hr:number|null;temperature_c:number|null;risk?:string};type Payload={routes:R[];recommended_route_id:string|null;recommendation:any;heatmap:{hours:number;departure:string;frames:Sample[][]};message:string|null};type Location={lat:number;lon:number;label:string};const colors:any={LOW:'#22C55E',MODERATE:'#EAB308',HIGH:'#F97316',SEVERE:'#EF4444',NO_TRAVEL:'#A855F7',UNKNOWN:'#64748B'};
-export default function App(){const mapRef=useRef<any>(null),searchRequest=useRef(0);const[o,O]=useState<Location|null>(null),[d,D]=useState<Location|null>(null),[oq,OQ]=useState(''),[dq,DQ]=useState(''),[ss,SS]=useState<any[]>([]),[field,F]=useState(''),[searchErr,SearchErr]=useState(''),[view3d,View3d]=useState(true),[apiStatus,ApiStatus]=useState<'checking'|'online'|'offline'>('checking'),[routingProvider,RoutingProvider]=useState(''),[date,DateS]=useState(new Date().toISOString().slice(0,10)),[time,Time]=useState('08:00'),[weight,W]=useState('36000'),[step,Step]=useState(25),[rs,RS]=useState<R[]>([]),[rec,Rec]=useState(''),[sel,Sel]=useState(''),[busy,Busy]=useState(false),[err,Err]=useState(''),[hour,H]=useState(0),[playing,P]=useState(false),[metric,M]=useState('risk'),[heatOn,HeatOn]=useState(true),[heat,Heat]=useState<Payload['heatmap']|null>(null),[pop,Pop]=useState<C|null>(null),[segment,Sg]=useState<Segment|null>(null),[plannerCollapsed,PlannerCollapsed]=useState(false);
-useEffect(()=>{let live=true;fetch(`${API}/health/`).then(r=>{if(!r.ok)throw Error();return r.json()}).then(x=>{if(live){ApiStatus(x.status==='ok'?'online':'offline');RoutingProvider(x.routing_provider||'')}}).catch(()=>{if(live)ApiStatus('offline')});return()=>{live=false}},[]);
-useEffect(()=>{if(!playing)return;const id=window.setInterval(()=>H(v=>v>=48?0:v+1),1000);return()=>window.clearInterval(id)},[playing]);useEffect(()=>{if(!rs.length||!mapRef.current)return;const pts=rs.flatMap(r=>r.coordinates);const lons=pts.map(p=>p[1]),lats=pts.map(p=>p[0]);mapRef.current.fitBounds([[Math.min(...lons),Math.min(...lats)],[Math.max(...lons),Math.max(...lats)]],{padding:{top:45,bottom:75,left:45,right:45},duration:700,maxZoom:9})},[rs]);
-function toggleView(){const next=!view3d;View3d(next);mapRef.current?.getMap?.()?.easeTo({pitch:next?42:0,bearing:next?-12:0,duration:850})}async function search(q:string,f:string){F(f);const request=++searchRequest.current;SearchErr('');if(q.length<3){SS([]);return}try{const response=await fetch(`${API}/locations/search/?q=${encodeURIComponent(q)}`);if(!response.ok)throw Error('Location search is temporarily unavailable.');const data=await response.json();if(request===searchRequest.current)SS(data.results||[])}catch(e:any){if(request===searchRequest.current){SS([]);SearchErr(e.message||'Location search is temporarily unavailable.')}}}function choose(x:any){searchRequest.current++;let v={lat:x.lat,lon:x.lon,label:x.label};if(field==='o'){O(v);OQ(v.label)}else{D(v);DQ(v.label)}SS([]);SearchErr('')}async function analyze(){Err('');if(!o||!d){Err('Select both locations from search results.');return}Busy(true);try{let response=await fetch(`${API}/analyze/`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:o,destination:d,departure:new Date(`${date}T${time}`).toISOString(),load_weight_lbs:+weight,checkpoint_interval_miles:step})});let raw=await response.text(),data:Payload;try{data=JSON.parse(raw)}catch{throw Error(response.ok?'Server returned an invalid response.':`Server error (HTTP ${response.status}). Please try again.`)}if(!response.ok)throw Error((data as any).detail||'Analysis failed');RS(data.routes);PlannerCollapsed(true);Heat(data.heatmap);H(0);Rec(data.recommended_route_id||'');Sel(data.recommended_route_id||data.routes[0]?.id||'');if(data.message)Err(data.message)}catch(e:any){Err(e.message)}finally{Busy(false)}}
-const active=rs.find(r=>r.id===sel),frame=heat?.frames?.[hour]||[],features=rs.flatMap(r=>r.segments.map((s,i)=>({type:'Feature',properties:{routeId:r.id,segmentId:`${r.id}-${i}`,risk:s.risk,distance:s.distance_miles},geometry:{type:'LineString',coordinates:s.coordinates.map(([lat,lon])=>[lon,lat])}}))),heatFeatures=frame.filter(p=>{const v=metric==='wind'?p.wind_mph:metric==='rain'?p.rain_in_hr:metric==='snow'?p.snow_in_hr:p.risk?({LOW:0,MODERATE:1,HIGH:2,SEVERE:3,NO_TRAVEL:4,UNKNOWN:null} as any)[p.risk]:null;return v!==null&&v!==undefined}).map(p=>{const v=metric==='wind'?p.wind_mph!:metric==='rain'?p.rain_in_hr!:metric==='snow'?p.snow_in_hr!:({LOW:0,MODERATE:1,HIGH:2,SEVERE:3,NO_TRAVEL:4,UNKNOWN:0} as any)[p.risk||'UNKNOWN'];return{type:'Feature',properties:{value:v,forecastTime:p.forecast_time,risk:p.risk||'UNKNOWN'},geometry:{type:'Point',coordinates:[p.lon,p.lat]}}});
-const mean=(key:'wind_mph'|'rain_in_hr'|'snow_in_hr')=>{const a=frame.map(p=>p[key]).filter((v):v is number=>v!==null&&Number.isFinite(v));return a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(2):'—'},peak=(key:'wind_mph'|'rain_in_hr'|'snow_in_hr')=>{const a=frame.map(p=>p[key]).filter((v):v is number=>v!==null&&Number.isFinite(v));return a.length?Math.max(...a).toFixed(2):'—'};const metricSummary=metric==='risk'?`${frame.filter(x=>x.risk==='NO_TRAVEL').length} No Travel / ${frame.filter(x=>x.risk==='SEVERE').length} Severe / ${frame.filter(x=>x.risk==='HIGH').length} High`:metric==='wind'?`${mean('wind_mph')} avg / ${peak('wind_mph')} peak mph`:metric==='rain'?`${mean('rain_in_hr')} avg / ${peak('rain_in_hr')} peak in/hr`: `${mean('snow_in_hr')} avg / ${peak('snow_in_hr')} peak in/hr`;const sampleColor=metric==='risk'?['match',['get','risk'],'LOW','#22C55E','MODERATE','#EAB308','HIGH','#F97316','SEVERE','#EF4444','NO_TRAVEL','#A855F7','#64748B']:metric==='wind'?['interpolate',['linear'],['get','value'],0,'#38BDF8',25,'#22C55E',35,'#EAB308',45,'#F97316',55,'#EF4444']:metric==='rain'?['interpolate',['linear'],['get','value'],0,'#38BDF8',0.1,'#22C55E',0.25,'#EAB308',0.5,'#F97316',1,'#EF4444']:['interpolate',['linear'],['get','value'],0,'#38BDF8',0.5,'#22C55E',1,'#EAB308',2,'#F97316',3,'#EF4444'] as any;const stamp=frame[0]?.forecast_time||heat?.departure||null;return <div className="shell"><header className="topbar"><div className="brand"><div className="brandmark"><ShieldCheck/></div><div><b>routeguard</b><small>FLEET WEATHER INTELLIGENCE</small></div></div><div className="header-status"><span className={`sys status-${apiStatus}`} role="status"><i aria-hidden="true"/>{apiStatus==='checking'?'API CHECKING':apiStatus==='online'?'API CONNECTED':'API OFFLINE'}</span><span className="sys sys-weather"><i aria-hidden="true"/>{frame.length?'WEATHER DATA READY':'WEATHER AWAITING'}</span></div></header><main className="workspace"><aside className={`planner ${plannerCollapsed?'planner-collapsed':''}`}><small className="eyebrow">TRIP PLANNING</small><h1>Plan a safer<br/>journey.</h1><p>Weather aware routing for your next haul.</p><button type="button" className="planner-collapse" aria-expanded={!plannerCollapsed} onClick={()=>PlannerCollapsed(!plannerCollapsed)}>{plannerCollapsed?'Edit trip details':'Hide trip details'}<ChevronDown size={15}/></button><label>ORIGIN</label><div className="input"><MapPin/><input value={oq} placeholder="City or address" onChange={e=>{O(null);OQ(e.target.value);search(e.target.value,'o')}} onKeyDown={e=>{if(e.key==='Enter'&&ss[0]){e.preventDefault();F('o');choose(ss[0])}}}/></div>{field==='o'&&ss.map((x,i)=><button type="button" role="option" aria-selected="false" className="suggest" key={i} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(x)}>{x.label}</button>)}<label>DESTINATION</label><div className="input"><LocateFixed/><input value={dq} placeholder="City or address" onChange={e=>{D(null);DQ(e.target.value);search(e.target.value,'d')}} onKeyDown={e=>{if(e.key==='Enter'&&ss[0]){e.preventDefault();F('d');choose(ss[0])}}}/></div>{field==='d'&&ss.map((x,i)=><button type="button" role="option" aria-selected="false" className="suggest" key={i} onMouseDown={e=>e.preventDefault()} onClick={()=>choose(x)}>{x.label}</button>)}{searchErr&&<div className="search-error" role="status">{searchErr}</div>}<div className="row"><div><label>DEPARTURE DATE</label><input type="date" value={date} onChange={e=>DateS(e.target.value)}/></div><div><label>TIME</label><input type="time" value={time} onChange={e=>Time(e.target.value)}/></div></div><label>CARGO WEIGHT (LBS)</label><div className="input"><Weight/><input type="number" value={weight} onChange={e=>W(e.target.value)}/></div><label>WEATHER CHECKPOINTS</label><div className="segments">{[10,25,50].map(x=><button className={step===x?'on':''} key={x} onClick={()=>Step(x)}>{x} mi</button>)}</div><button className="go" onClick={analyze} disabled={busy||!o||!d}>{busy?'Checking truck routes and 49-hour corridor forecast…':<>Analyze routes <ArrowUpRight/></>}</button>{err&&<div className="err" role="alert">{err}</div>}<p className="foot"><ShieldCheck/> Forecasts matched to checkpoint ETA</p></aside><section className="content"><div className="maphead"><div><small className="eyebrow">LIVE ROUTE INTELLIGENCE</small><h2>{active&&o&&d?`${o.label.split(',')[0]} to ${d.label.split(',')[0]}`:'Your route at a glance'}</h2></div><span className="sys"><i aria-hidden="true"/> {frame.length?'WEATHER LAYERS ACTIVE':'WEATHER LAYERS IDLE'}</span></div><div className="map"><Map ref={mapRef} projection={view3d?'globe':'mercator'} maxPitch={60} initialViewState={{longitude:-98.5,latitude:39.5,zoom:3.4,pitch:42,bearing:-12}} mapStyle={import.meta.env.VITE_MAP_STYLE_URL||'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json'}><NavigationControl/><Source id="weather-corridor" type="geojson" data={{type:'FeatureCollection',features:heatFeatures as any}}><Layer id="corridor-heat" type="heatmap" layout={{visibility:heatOn?'visible':'none'}} paint={{'heatmap-weight':['interpolate',['linear'],['get','value'],0,0.35,metric==='wind'?60:metric==='rain'?1:4,1],'heatmap-intensity':1.45,'heatmap-radius':24,'heatmap-opacity':0.78,'heatmap-color':['interpolate',['linear'],['heatmap-density'],0,'rgba(45,115,160,0)',0.12,'#74add1',0.3,'#abd9a7',0.55,'#fdae61',0.8,'#f46d43',1,'#d73027']}}/><Layer id="weather-sample-points" type="circle" layout={{visibility:heatOn?'visible':'none'}} paint={{'circle-radius':5,'circle-color':sampleColor,'circle-stroke-color':'#ffffff','circle-stroke-width':1.5,'circle-opacity':0.92}}/></Source><Source id="risk-segments" type="geojson" data={{type:'FeatureCollection',features:features as any}}><Layer id="segment-casing" type="line" paint={{'line-color':'#fff','line-width':8,'line-opacity':0.78}}/><Layer id="risk-segment-lines" type="line" paint={{'line-color':['match',['get','risk'],'LOW','#22C55E','MODERATE','#EAB308','HIGH','#F97316','SEVERE','#EF4444','NO_TRAVEL','#A855F7','#64748B'],'line-width':['case',['==',['get','routeId'],sel],5,3],'line-opacity':0.94}}/></Source>{active?.checkpoints.map((c,i)=><Marker key={i} longitude={c.coordinates[1]} latitude={c.coordinates[0]} onClick={e=>{e.originalEvent.stopPropagation();Pop(c)}}><button className="dot" style={{background:colors[c.risk]}} aria-label={`Checkpoint ${c.distance_miles} miles ${c.risk}`}/></Marker>)}{o&&<Marker longitude={o.lon} latitude={o.lat}><b className="pin">A</b></Marker>}{d&&<Marker longitude={d.lon} latitude={d.lat}><b className="pin end">B</b></Marker>}{pop&&<Popup longitude={pop.coordinates[1]} latitude={pop.coordinates[0]} onClose={()=>Pop(null)}><b>{pop.distance_miles} mi · {pop.risk}</b><p>ETA {new Date(pop.eta).toLocaleString()}<br/>Forecast {pop.weather?.forecast_time||'Unavailable'}<br/>{pop.weather?.wind_mph??'—'} mph wind · rain {pop.weather?.rain_in_hr??'—'} in/hr · snow {pop.weather?.snow_in_hr??'—'} in/hr<br/>Temperature {pop.weather?.temperature_c??'—'} °C</p></Popup>}{segment&&<Popup longitude={segment.coordinates[0][1]} latitude={segment.coordinates[0][0]} onClose={()=>Sg(null)}><b>{segment.risk} road segment</b><p>{segment.distance_miles.toFixed(2)} mi</p></Popup>}</Map><button type="button" className="view3d-toggle" onClick={toggleView} aria-label={view3d?"Switch to flat 2D map":"Switch to 3D globe"}><Box size={15}/>{view3d?"3D GLOBE":"2D MAP"}<span>{view3d?"ON":"OFF"}</span></button>{!rs.length&&<div className="empty"><Truck/><b>Ready when you are</b><span>Enter your trip to compare weather-aware truck routes.</span></div>}<div className="legend">RISK BY ROAD SEGMENT<br/>{Object.entries(colors).map(([k,v]:[string,any])=><span key={k}><i style={{background:v}}/>{k}　</span>)}</div><div className="weather-key"><b>WEATHER OVERLAY · {metric.toUpperCase()}</b><div className="weather-gradient"></div><div className="key-scale"><span>{metric==="wind"?"0 mph":metric==="rain"?"0 in/hr":metric==="snow"?"0 in/hr":"Low"}</span><span>{metric==="wind"?"60+ mph":metric==="rain"?"1+ in/hr":metric==="snow"?"4+ in/hr":"No Travel"}</span></div><small>{frame.length?`${frame.length} forecast samples · ${heatOn?"visible":"hidden"}`:"Analyze a trip to load forecast coverage."}</small></div></div><div className="forecast"><small className="eyebrow">CORRIDOR FORECAST</small><h3>Weather along your route　<b>{stamp?new Date(stamp).toLocaleString():'No forecast loaded'}</b></h3><div className="slide"><select aria-label="Forecast metric" value={metric} onChange={e=>M(e.target.value)}><option value="risk">Overall risk</option><option value="wind">Wind (mph)</option><option value="rain">Rain (in/hr)</option><option value="snow">Snow (in/hr)</option></select><button aria-label="Previous hour" onClick={()=>H(Math.max(0,hour-1))}><ChevronLeft/></button><button aria-label="Reset forecast" onClick={()=>H(0)}><RotateCcw/></button><button aria-label="Play forecast" onClick={()=>P(!playing)}>{playing?<Pause/>:<Play/>}</button><button aria-label="Next hour" onClick={()=>H(Math.min(48,hour+1))}><ChevronRight/></button><button onClick={()=>HeatOn(!heatOn)}>{heatOn?'Hide heatmap':'Show heatmap'}</button><input aria-label="Forecast hour" type="range" min="0" max="48" step="1" value={hour} onChange={e=>H(+e.target.value)}/><span>+{hour}h / 48h</span></div><div className="weather-report"><div className="selected-weather"><small>SELECTED LAYER: {metric.toUpperCase()}</small><b>{metricSummary}</b></div><div><small>AREA SAMPLES</small><b>{frame.length} geographic points</b></div><div><small>AVG WIND</small><b>{mean("wind_mph")} mph</b></div><div><small>PEAK RAIN</small><b>{peak("rain_in_hr")} in/hr</b></div><div><small>PEAK SNOW</small><b>{peak("snow_in_hr")} in/hr</b></div><div><small>UNKNOWN SAMPLES</small><b>{frame.filter(x=>x.risk==="UNKNOWN").length}</b></div></div><p className="forecast-note">Selected-hour corridor forecast. ETA checkpoint risk below remains independent from this timeline.</p>{active&&<div className="checkpoint-report"><b>CHECKPOINT WEATHER · {active.label}</b><div className="checkpoint-scroll">{active.checkpoints.map((c,i)=><div key={i}><span>{c.distance_miles.toFixed(1)} mi</span><span>{new Date(c.eta).toLocaleString()}</span><span>{c.weather?.wind_mph??"—"} mph wind</span><span>{c.weather?.rain_in_hr??"—"} in/hr rain</span><span>{c.weather?.snow_in_hr??"—"} in/hr snow</span><strong style={{color:colors[c.risk]}}>{c.risk}</strong></div>)}</div></div>}</div><div className="listhead"><div><small className="eyebrow">ROUTE COMPARISON</small><b>{rs.length?`${rs.length} options analyzed`:'Routes will appear here'}</b></div>{active&&<span><Activity/> {active.distance_miles} mi · {Math.round(active.duration_seconds/3600)}h</span>}</div><div className="cards">{rs.map(r=><button className={`card ${r.id===sel?'chosen':''}`} key={r.id} onClick={()=>Sel(r.id)}><div><i style={{background:r.id===rec?'#fff':'#777'}}/><b>{r.id===rec?'Recommended':r.label}</b>{r.no_travel&&<em>NO TRAVEL</em>}{r.unknown_weather&&<em>INCOMPLETE FORECAST</em>}<ChevronDown/></div><p><b>{r.distance_miles.toFixed(1)} mi</b>　{Math.round(r.duration_seconds/3600)}h {Math.round(r.duration_seconds%3600/60)}m　 ETA {new Date(r.arrival).toLocaleTimeString()}</p><small>{r.severe_miles} severe mi · {r.high_miles} high mi · risk {r.average_risk.toFixed(2)}</small></button>)}</div></section></main><footer>ROUTEGUARD · FLEET ROUTE INTELLIGENCE <span>Forecast: Open-Meteo · Routing: {routingProvider||'…'}</span></footer></div>}
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ShieldCheck } from "lucide-react";
+import type { MapRef } from "react-map-gl/maplibre";
+import TripPlanner from "./components/TripPlanner";
+import RouteMap from "./components/RouteMap";
+import ForecastPanel from "./components/ForecastPanel";
+import RouteComparison from "./components/RouteComparison";
+import { getAverage, getMetricSummary, getPeak } from "./forecast-math";
+import {
+  buildRouteFeatures,
+  buildWeatherFeatures,
+  getWeatherColorExpression,
+} from "./map-data";
+import {
+  type AnalyzeResponse,
+  type Checkpoint,
+  type ForecastMetric,
+  type Location,
+  type LocationField,
+  type RouteOption,
+} from "./types";
 
+const API = import.meta.env.VITE_API_BASE_URL || "/api";
 
+type HealthResponse = { status: string; routing_provider?: string };
+type LocationSearchResponse = { results: Location[] };
+type ApiErrorResponse = { detail?: string };
 
+export default function App() {
+  const mapRef = useRef<MapRef | null>(null);
+  const searchRequest = useRef(0);
+  const searchTimer = useRef<number | undefined>(undefined);
+  const [origin, setOrigin] = useState<Location | null>(null);
+  const [destination, setDestination] = useState<Location | null>(null);
+  const [originQuery, setOriginQuery] = useState("");
+  const [destinationQuery, setDestinationQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<Location[]>([]);
+  const [activeSearchField, setActiveSearchField] =
+    useState<LocationField>("origin");
+  const [searchError, setSearchError] = useState("");
+  const [isGlobeView, setIsGlobeView] = useState(true);
+  const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">(
+    "checking",
+  );
+  const [routingProvider, setRoutingProvider] = useState("");
+  const [departureDate, setDepartureDate] = useState(
+    new Date().toISOString().slice(0, 10),
+  );
+  const [departureTime, setDepartureTime] = useState("08:00");
+  const [cargoWeight, setCargoWeight] = useState("36000");
+  const [checkpointIntervalMiles, setCheckpointIntervalMiles] = useState(25);
+  const [routes, setRoutes] = useState<RouteOption[]>([]);
+  const [recommendedRouteId, setRecommendedRouteId] = useState("");
+  const [selectedRouteId, setSelectedRouteId] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analysisError, setAnalysisError] = useState("");
+  const [forecastHour, setForecastHour] = useState(0);
+  const [isForecastPlaying, setIsForecastPlaying] = useState(false);
+  const [forecastMetric, setForecastMetric] = useState<ForecastMetric>("risk");
+  const [isHeatmapVisible, setIsHeatmapVisible] = useState(true);
+  const [forecast, setForecast] = useState<AnalyzeResponse["heatmap"] | null>(
+    null,
+  );
+  const [selectedCheckpoint, setSelectedCheckpoint] =
+    useState<Checkpoint | null>(null);
+  const [isPlannerCollapsed, setIsPlannerCollapsed] = useState(false);
+  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
+  useEffect(() => {
+    let live = true;
+    fetch(`${API}/health/`)
+      .then((r) => {
+        if (!r.ok) throw Error();
+        return r.json();
+      })
+      .then((x: HealthResponse) => {
+        if (live) {
+          setApiStatus(x.status === "ok" ? "online" : "offline");
+          setRoutingProvider(x.routing_provider || "");
+        }
+      })
+      .catch(() => {
+        if (live) setApiStatus("offline");
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (!isForecastPlaying) return;
+    const id = window.setInterval(
+      () => setForecastHour((v) => (v >= 48 ? 0 : v + 1)),
+      1000,
+    );
+    return () => window.clearInterval(id);
+  }, [isForecastPlaying]);
+  useEffect(() => {
+    if (!routes.length || !mapRef.current) return;
+    const pts = routes.flatMap((r) => r.coordinates);
+    const lons = pts.map((p) => p[1]),
+      lats = pts.map((p) => p[0]);
+    mapRef.current.fitBounds(
+      [
+        [Math.min(...lons), Math.min(...lats)],
+        [Math.max(...lons), Math.max(...lats)],
+      ],
+      {
+        padding: { top: 45, bottom: 75, left: 45, right: 45 },
+        duration: 700,
+        maxZoom: 9,
+      },
+    );
+  }, [routes]);
+  function toggleView() {
+    const next = !isGlobeView;
+    setIsGlobeView(next);
+    mapRef.current?.getMap?.()?.easeTo({
+      pitch: next ? 42 : 0,
+      bearing: next ? -12 : 0,
+      duration: 850,
+    });
+  }
+  function searchLocations(query: string, field: LocationField) {
+    setActiveSearchField(field);
+    window.clearTimeout(searchTimer.current);
+    const request = ++searchRequest.current;
+    setSearchError("");
+    if (query.trim().length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    searchTimer.current = window.setTimeout(() => {
+      void (async () => {
+        try {
+          const response = await fetch(
+            `${API}/locations/search/?q=${encodeURIComponent(query.trim())}`,
+          );
+          if (!response.ok) {
+            throw new Error("Location search is temporarily unavailable.");
+          }
+          const data: LocationSearchResponse = await response.json();
+          if (request === searchRequest.current) {
+            setSuggestions(data.results);
+          }
+        } catch (error: unknown) {
+          if (request !== searchRequest.current) return;
+          setSuggestions([]);
+          setSearchError(
+            error instanceof Error
+              ? error.message
+              : "Location search is temporarily unavailable.",
+          );
+        }
+      })();
+    }, 250);
+  }
+  function handleSearchChange(query: string, field: LocationField) {
+    if (field === "origin") {
+      setOrigin(null);
+      setOriginQuery(query);
+    } else {
+      setDestination(null);
+      setDestinationQuery(query);
+    }
+    searchLocations(query, field);
+  }
+  function choose(location: Location, field: LocationField) {
+    setActiveSearchField(field);
+    window.clearTimeout(searchTimer.current);
+    searchRequest.current++;
+    if (field === "origin") {
+      setOrigin(location);
+      setOriginQuery(location.label);
+    } else {
+      setDestination(location);
+      setDestinationQuery(location.label);
+    }
+    setSuggestions([]);
+    setSearchError("");
+  }
+  async function analyze() {
+    setAnalysisError("");
+    if (!origin || !destination) {
+      setAnalysisError("Select both locations from search results.");
+      return;
+    }
+    setIsAnalyzing(true);
+    try {
+      const response = await fetch(`${API}/analyze/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          origin,
+          destination,
+          departure: new Date(
+            `${departureDate}T${departureTime}`,
+          ).toISOString(),
+          load_weight_lbs: Number(cargoWeight),
+          checkpoint_interval_miles: checkpointIntervalMiles,
+        }),
+      });
+      const raw = await response.text();
+      let data: AnalyzeResponse;
+      try {
+        data = JSON.parse(raw) as AnalyzeResponse;
+      } catch {
+        throw Error(
+          response.ok
+            ? "Server returned an invalid response."
+            : `Server error (HTTP ${response.status}). Please try again.`,
+        );
+      }
+      if (!response.ok) {
+        const errorData = data as unknown as ApiErrorResponse;
+        throw new Error(errorData.detail || "Analysis failed.");
+      }
+      setRoutes(data.routes);
+      setIsPlannerCollapsed(true);
+      setForecast(data.heatmap);
+      setForecastHour(0);
+      setRecommendedRouteId(data.recommended_route_id || "");
+      setSelectedRouteId(data.recommended_route_id || data.routes[0]?.id || "");
+      if (data.message) setAnalysisError(data.message);
+    } catch (error: unknown) {
+      setAnalysisError(
+        error instanceof Error ? error.message : "Analysis failed.",
+      );
+    } finally {
+      setIsAnalyzing(false);
+    }
+  }
+  const activeRoute = routes.find((route) => route.id === selectedRouteId);
+  const currentFrame = forecast?.frames?.[forecastHour] ?? [];
+  const routeFeatures = useMemo(() => buildRouteFeatures(routes), [routes]);
+  const weatherFeatures = useMemo(
+    () => buildWeatherFeatures(currentFrame, forecastMetric),
+    [currentFrame, forecastMetric],
+  );
+  const averageWind = useMemo(
+    () => getAverage(currentFrame, "wind_mph"),
+    [currentFrame],
+  );
+  const peakRain = useMemo(
+    () => getPeak(currentFrame, "rain_in_hr"),
+    [currentFrame],
+  );
+  const peakSnow = useMemo(
+    () => getPeak(currentFrame, "snow_in_hr"),
+    [currentFrame],
+  );
+  const metricSummary = useMemo(
+    () => getMetricSummary(currentFrame, forecastMetric),
+    [currentFrame, forecastMetric],
+  );
+  const sampleColor = useMemo(
+    () => getWeatherColorExpression(forecastMetric),
+    [forecastMetric],
+  );
+  const forecastTimestamp =
+    currentFrame[0]?.forecast_time || forecast?.departure || null;
 
-
-
-
-
-
-
-
-
-
+  return (
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brandmark">
+            <ShieldCheck />
+          </div>
+          <div>
+            <b>routeguard</b>
+            <small>FLEET WEATHER INTELLIGENCE</small>
+          </div>
+        </div>
+        <div className="header-status">
+          <span className={`sys status-${apiStatus}`} role="status">
+            <i aria-hidden="true" />
+            {apiStatus === "checking"
+              ? "API CHECKING"
+              : apiStatus === "online"
+                ? "API CONNECTED"
+                : "API OFFLINE"}
+          </span>
+          <span className="sys sys-weather">
+            <i aria-hidden="true" />
+            {currentFrame.length ? "WEATHER DATA READY" : "WEATHER AWAITING"}
+          </span>
+        </div>
+      </header>
+      <main className="workspace">
+        <TripPlanner
+          collapsed={isPlannerCollapsed}
+          onToggleCollapsed={() => setIsPlannerCollapsed(!isPlannerCollapsed)}
+          originQuery={originQuery}
+          destinationQuery={destinationQuery}
+          onQueryChange={handleSearchChange}
+          suggestions={suggestions}
+          activeSearchField={activeSearchField}
+          searchError={searchError}
+          onChooseLocation={choose}
+          departureDate={departureDate}
+          departureTime={departureTime}
+          onDepartureDateChange={setDepartureDate}
+          onDepartureTimeChange={setDepartureTime}
+          cargoWeight={cargoWeight}
+          onCargoWeightChange={setCargoWeight}
+          checkpointIntervalMiles={checkpointIntervalMiles}
+          onCheckpointIntervalChange={setCheckpointIntervalMiles}
+          isAnalyzing={isAnalyzing}
+          canAnalyze={Boolean(origin && destination)}
+          analysisError={analysisError}
+          onAnalyze={analyze}
+        />
+        <section className="content">
+          <div className="maphead">
+            <div>
+              <small className="eyebrow">LIVE ROUTE INTELLIGENCE</small>
+              <h2>
+                {activeRoute && origin && destination
+                  ? `${origin.label.split(",")[0]} to ${destination.label.split(",")[0]}`
+                  : "Your route at a glance"}
+              </h2>
+            </div>
+            <span className="sys">
+              <i aria-hidden="true" />{" "}
+              {currentFrame.length
+                ? "WEATHER LAYERS ACTIVE"
+                : "WEATHER LAYERS IDLE"}
+            </span>
+          </div>
+          <RouteMap
+            mapRef={mapRef}
+            isGlobeView={isGlobeView}
+            onToggleView={toggleView}
+            activeRoute={activeRoute}
+            routes={routes}
+            selectedRouteId={selectedRouteId}
+            origin={origin}
+            destination={destination}
+            selectedCheckpoint={selectedCheckpoint}
+            onSelectCheckpoint={setSelectedCheckpoint}
+            onCloseCheckpoint={() => setSelectedCheckpoint(null)}
+            forecastMetric={forecastMetric}
+            isHeatmapVisible={isHeatmapVisible}
+            sampleColor={sampleColor}
+            sampleCount={currentFrame.length}
+            routeFeatures={routeFeatures}
+            weatherFeatures={weatherFeatures}
+          />
+          <ForecastPanel
+            activeRoute={activeRoute}
+            currentFrame={currentFrame}
+            forecastMetric={forecastMetric}
+            forecastHour={forecastHour}
+            forecastTimestamp={forecastTimestamp}
+            isForecastPlaying={isForecastPlaying}
+            isHeatmapVisible={isHeatmapVisible}
+            averageWind={averageWind}
+            peakRain={peakRain}
+            peakSnow={peakSnow}
+            metricSummary={metricSummary}
+            onMetricChange={setForecastMetric}
+            onHourChange={setForecastHour}
+            onTogglePlayback={() => setIsForecastPlaying(!isForecastPlaying)}
+            onToggleHeatmap={() => setIsHeatmapVisible(!isHeatmapVisible)}
+          />
+          <RouteComparison
+            routes={routes}
+            activeRoute={activeRoute}
+            recommendedRouteId={recommendedRouteId}
+            selectedRouteId={selectedRouteId}
+            onSelectRoute={setSelectedRouteId}
+          />
+        </section>
+      </main>
+      <footer>
+        ROUTEGUARD · FLEET ROUTE INTELLIGENCE{" "}
+        <span>Forecast: Open-Meteo · Routing: {routingProvider || "…"}</span>
+      </footer>
+    </div>
+  );
+}

@@ -16,7 +16,10 @@ class WeatherOutageTests(SimpleTestCase):
         cache.clear()
 
     def test_provider_outage_returns_unknown_weather_and_opens_short_circuit(self):
-        with patch("trip_planner.services.weather.httpx.Client", side_effect=httpx.ConnectError("offline")) as client:
+        with patch(
+            "trip_planner.services.weather.httpx.Client",
+            side_effect=httpx.ConnectError("offline"),
+        ) as client:
             first = forecast(39.7, -105.0)
             second = forecast(38.8, -104.8)
 

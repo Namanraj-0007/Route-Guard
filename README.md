@@ -50,7 +50,7 @@ Risk thresholds and boundary behavior are documented in [Assumptions](docs/ASSUM
 ### Prerequisites
 
 - Python 3.11 or newer
-- Node.js 22 and npm
+- Node.js 24 and npm
 - An OpenRouteService or HERE API key for routing and geocoding
 
 Open-Meteo forecasts do not require an API key for this configuration.

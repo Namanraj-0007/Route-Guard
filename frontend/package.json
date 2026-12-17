@@ -20,12 +20,18 @@
     "vite": "^6.4.1"
   },
   "devDependencies": {
-    "@eslint/js": "^9.31.0",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.7",
     "@vitejs/plugin-react": "^4.6.0",
-    "eslint": "^9.31.0",
+    "eslint": "^10.17.0",
     "typescript-eslint": "^8.38.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
+  },
+  "engines": {
+    "node": "24.x"
   }
 }
